@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: weapons
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required, < 50 chars)
+    //   - category: string (required, < 20 chars)
+    //   - damage: number (required, > 0)
+    //   - fireRate: number (required, > 0)
+    //   - range: number (required, > 0)
+    //   - recoilVertical: number (required, > 0)
+    //   - recoilHorizontal: number (required, > 0)
+    //
+    // Collection: attachments
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required, < 50 chars)
+    //   - type: string (required, < 20 chars)
+    //   - recoilReduction: number (required, >= 0)
+    //   - rangeIncrease: number (required, >= 0)
+    //
+    // Collection: users
+    // Document ID: user UID
+    // Fields:
+    //   - email: string (required, valid email)
+    //   - role: string (required, 'admin' or 'user')
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "GleiseOliveira21@gmail.com" && request.auth.token.email_verified == true)
+        );
+    }
+    
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Domain Validators
+    function isValidWeapon() {
+      return hasOnlyAllowedFields(['name', 'category', 'damage', 'fireRate', 'range', 'recoilVertical', 'recoilHorizontal']) &&
+             request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 50 &&
+             request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() < 20 &&
+             request.resource.data.damage is number && request.resource.data.damage > 0 &&
+             request.resource.data.fireRate is number && request.resource.data.fireRate > 0 &&
+             request.resource.data.range is number && request.resource.data.range > 0 &&
+             request.resource.data.recoilVertical is number && request.resource.data.recoilVertical > 0 &&
+             request.resource.data.recoilHorizontal is number && request.resource.data.recoilHorizontal > 0;
+    }
+    
+    function isValidAttachment() {
+      return hasOnlyAllowedFields(['name', 'type', 'recoilReduction', 'rangeIncrease']) &&
+             request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 50 &&
+             request.resource.data.type is string && request.resource.data.type.size() > 0 && request.resource.data.type.size() < 20 &&
+             request.resource.data.recoilReduction is number && request.resource.data.recoilReduction >= 0 &&
+             request.resource.data.rangeIncrease is number && request.resource.data.rangeIncrease >= 0;
+    }
+
+    function isValidUser() {
+      return hasOnlyAllowedFields(['email', 'role']) &&
+             request.resource.data.email is string && isValidEmail(request.resource.data.email) &&
+             request.resource.data.role in ['admin', 'user'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /weapons/{weaponId} {
+      // Anyone can read weapons data
+      allow read: if true;
+      // Only admins can create/update/delete
+      allow create: if isAdmin() && isValidWeapon();
+      allow update: if isAdmin() && isValidWeapon();
+      allow delete: if isAdmin();
+    }
+    
+    match /attachments/{attachmentId} {
+      // Anyone can read attachments data
+      allow read: if true;
+      // Only admins can create/update/delete
+      allow create: if isAdmin() && isValidAttachment();
+      allow update: if isAdmin() && isValidAttachment();
+      allow delete: if isAdmin();
+    }
+    
+    match /users/{userId} {
+      // Users can read their own profile, admins can read all
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Users can create their own profile as 'user', admins can create any role
+      allow create: if isAuthenticated() && isValidUser() && (
+        (isOwner(userId) && request.resource.data.role == 'user') || isAdmin()
+      );
+      
+      // Users can update their own profile but cannot change role, admins can update anything
+      allow update: if isAuthenticated() && isValidUser() && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin()
+      );
+      
+      allow delete: if isAdmin();
+    }
+  }
+}

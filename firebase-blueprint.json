@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "Weapon": {
+      "title": "Weapon",
+      "description": "A weapon in the game with its base stats.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the weapon (e.g., AK47, MP40)."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the weapon (e.g., AR, SMG, Sniper)."
+        },
+        "damage": {
+          "type": "number",
+          "description": "Base damage per bullet."
+        },
+        "fireRate": {
+          "type": "number",
+          "description": "Rate of fire."
+        },
+        "range": {
+          "type": "number",
+          "description": "Effective range."
+        },
+        "recoilVertical": {
+          "type": "number",
+          "description": "Vertical recoil multiplier."
+        },
+        "recoilHorizontal": {
+          "type": "number",
+          "description": "Horizontal recoil multiplier."
+        }
+      },
+      "required": ["name", "category", "damage", "fireRate", "range", "recoilVertical", "recoilHorizontal"]
+    },
+    "Attachment": {
+      "title": "Attachment",
+      "description": "An attachment that modifies weapon stats.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the attachment (e.g., Level 3 Foregrip)."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of attachment (e.g., Muzzle, Foregrip, Stock)."
+        },
+        "recoilReduction": {
+          "type": "number",
+          "description": "Percentage reduction in recoil."
+        },
+        "rangeIncrease": {
+          "type": "number",
+          "description": "Percentage increase in range."
+        }
+      },
+      "required": ["name", "type", "recoilReduction", "rangeIncrease"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "weapons/{weaponId}": {
+      "schema": { "$ref": "Weapon" },
+      "description": "Collection of all weapons."
+    },
+    "attachments/{attachmentId}": {
+      "schema": { "$ref": "Attachment" },
+      "description": "Collection of all attachments."
+    },
+    "users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "Collection of users for RBAC."
+    }
+  }
+}
